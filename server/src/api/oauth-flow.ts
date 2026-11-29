@@ -152,6 +152,17 @@ try {
 } catch (e) {}
 `;
 
+// The consent form posts to 'self', but the POST answers with a 302 to the
+// client's redirect_uri, and Chrome checks form-action against every
+// redirect of a form submission. With plain form-action 'self' it drops
+// that navigation silently and "Allow" appears to do nothing. Only call
+// this with a redirect_uri already validated against the client's
+// registered list.
+function consentCsp(redirectUri: string): string {
+  const origin = new URL(redirectUri).origin;
+  return CSP.replace("form-action 'self'", `form-action 'self' ${origin}`);
+}
+
 function redirectWithError(redirectUri: string, state: string, error: string, description?: string): Response {
   const u = new URL(redirectUri);
   u.searchParams.set("error", error);
@@ -328,7 +339,7 @@ export function oauthFlowRoutes(
           }
 
           set.headers["content-type"] = "text/html; charset=utf-8";
-          set.headers["content-security-policy"] = CSP;
+          set.headers["content-security-policy"] = consentCsp(redirectUri);
           return consentPage({
             clientId,
             clientName: resolved.name,
@@ -421,7 +432,7 @@ export function oauthFlowRoutes(
 
           if (!authenticated) {
             set.headers["content-type"] = "text/html; charset=utf-8";
-            set.headers["content-security-policy"] = CSP;
+            set.headers["content-security-policy"] = consentCsp(redirectUri);
             return consentPage({
               clientId, clientName: resolved.name, redirectUri, scope, state, codeChallenge, resource,
               error: "Incorrect password. Try again.",
