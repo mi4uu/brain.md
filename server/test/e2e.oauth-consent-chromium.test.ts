@@ -88,7 +88,10 @@ beforeAll(async () => {
   // like https://claude.ai/api/mcp/auth_callback is for the live server.
   cbServer = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("callback reached") });
 
-  browser = Bun.spawn([chromium, "--headless", "--remote-debugging-port=0", "--no-first-run", `--user-data-dir=${join(dir, ".chromium")}`, "about:blank"], {
+  const args = [chromium, "--headless", "--remote-debugging-port=0", "--no-first-run", `--user-data-dir=${join(dir, ".chromium")}`];
+  // Chromium refuses to start sandboxed as root (CI containers).
+  if (process.getuid?.() === 0) args.push("--no-sandbox");
+  browser = Bun.spawn([...args, "about:blank"], {
     stdin: "ignore",
     stdout: "ignore",
     stderr: "pipe",
@@ -98,7 +101,8 @@ beforeAll(async () => {
   let wsUrl = "";
   const deadline = Date.now() + 15_000;
   while (!wsUrl && Date.now() < deadline) {
-    const { value, done } = await reader.read();
+    const timeout = Bun.sleep(deadline - Date.now()).then(() => ({ value: undefined, done: true }) as const);
+    const { value, done } = await Promise.race([reader.read(), timeout]);
     if (done) break;
     buf += new TextDecoder().decode(value);
     wsUrl = buf.match(/DevTools listening on (ws:\/\/\S+)/)?.[1] ?? "";
@@ -170,7 +174,10 @@ describe.skipIf(!chromium)("consent page in Chromium", () => {
     await cdp!.send("Target.closeTarget", { targetId });
 
     expect({ landed, href }).toMatchObject({ landed: true });
-    const params = new URL(href).searchParams;
+    const landedUrl = new URL(href);
+    const expected = new URL(redirectUri);
+    expect(landedUrl.origin + landedUrl.pathname).toBe(expected.origin + expected.pathname);
+    const params = landedUrl.searchParams;
     expect(params.get("code")).toBeTruthy();
     expect(params.get("state")).toBe("xyz");
   }, 30_000);
