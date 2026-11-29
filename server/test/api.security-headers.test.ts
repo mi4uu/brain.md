@@ -73,7 +73,11 @@ describe("Content-Security-Policy: HTML surfaces only", () => {
       "&resource=http://localhost/mcp";
     const r = await handle.app.handle(new Request(url));
     expect(r.status).toBe(200);
-    expect(r.headers.get("content-security-policy")).toBe(CSP);
+    // Same policy, except form-action also admits the client's
+    // redirect_uri origin, which the POST redirects to.
+    expect(r.headers.get("content-security-policy")).toBe(
+      CSP.replace("form-action 'self'", "form-action 'self' https://example.com"),
+    );
   });
 
   test("CSP defines the expected baseline directives", () => {

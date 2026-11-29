@@ -357,3 +357,27 @@ describe("GET /oauth/authorize: the consent page's script is same-origin, not in
     expect(body).toContain("brain.auth.token");
   });
 });
+
+describe("consent page CSP lets the form redirect to the client", () => {
+  function formAction(res: Response): string {
+    const csp = res.headers.get("content-security-policy") ?? "";
+    return csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("form-action")) ?? "";
+  }
+
+  test("GET consent page allows the redirect_uri origin in form-action", async () => {
+    const clientId = await register();
+    const { form } = authorizeParams(clientId);
+    const q = new URLSearchParams({ ...form, response_type: "code", code_challenge_method: "S256" });
+    const res = await handle.app.handle(new Request(`http://localhost/oauth/authorize?${q}`));
+    expect(res.status).toBe(200);
+    expect(formAction(res)).toBe("form-action 'self' https://example.com");
+  });
+
+  test("wrong-password re-render keeps the same form-action", async () => {
+    const clientId = await register();
+    const { form } = authorizeParams(clientId);
+    const res = await postAuthorize({ ...form, decision: "allow", password: "wrong-password" });
+    expect(res.status).toBe(200);
+    expect(formAction(res)).toBe("form-action 'self' https://example.com");
+  });
+});
