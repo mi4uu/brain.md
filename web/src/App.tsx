@@ -171,6 +171,9 @@ export function App() {
   useEffect(() => {
     if (isMobile) setMobileView(phoneViewFor(desktopView));
   }, [isMobile, desktopView]);
+  // openNote reads this ref so its identity does not change with the layout.
+  const desktopViewRef = useRef(desktopView);
+  desktopViewRef.current = desktopView;
   const cycleDesktopView = useCallback(() => {
     setDesktopView(NEXT_DESKTOP_VIEW[desktopView]);
   }, [desktopView, setDesktopView]);
@@ -658,7 +661,7 @@ export function App() {
         setContent(data.content);
         setTagFilter(null);
         // On a phone a note opens for reading; new and daily notes open for writing.
-        setMobileView(opts?.edit ? "edit" : "preview");
+        setMobileView(opts?.edit ? "edit" : phoneViewFor(desktopViewRef.current));
         if (!opts?.keepChanges) setShowChanges(false);
         const want = `#/note/${encodeURI(p)}${opts?.headingSlug ? `#${opts.headingSlug}` : ""}`;
         if (window.location.hash !== want) {

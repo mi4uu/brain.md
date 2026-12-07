@@ -184,7 +184,7 @@ export async function related(
     // Reuse the vector stored at index time; only embed when it's missing.
     // The stored vector can lag an unsaved edit by the index debounce.
     const vec =
-      (await deps.pipeline.storedDocVector(path)) ??
+      (await deps.pipeline.storedDocVector(path, chunks[0]!.text)) ??
       (await deps.pipeline.embedDocuments([{ path, text: chunks[0]!.text }]))[0]!;
     hits = await deps.pipeline.search(vec, fetchK);
   } catch (e) {

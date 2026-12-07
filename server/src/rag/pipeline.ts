@@ -385,8 +385,8 @@ export class RagPipeline {
     }
   }
 
-  storedDocVector(path: string): Promise<Float32Array | null> {
-    return Promise.resolve(this.store.storedDocVector(path));
+  async storedDocVector(path: string, text: string): Promise<Float32Array | null> {
+    return this.store.storedDocVector(path, text);
   }
 
   // Note text compared with stored chunks (Related, outline, compare,

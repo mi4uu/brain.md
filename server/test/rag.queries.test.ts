@@ -40,7 +40,7 @@ function makeDeps(opts: {
   ) => Promise<TaskHit[]>;
   perms?: Record<string, { read: boolean; write: boolean }>;
   enabled?: boolean;
-  storedDocVector?: (path: string) => Promise<Float32Array | null>;
+  storedDocVector?: (path: string, text: string) => Promise<Float32Array | null>;
 }): RagDeps {
   const notesByPath = new Map(opts.notes.map((n) => [n.path, n]));
   const vault = {
@@ -152,7 +152,7 @@ describe("queries: V54 perm + composition", () => {
         embedCalls++;
         return texts.map(() => makeVec([1, 0, 0]));
       },
-      storedDocVector: async (p) => (p === "a.md" ? makeVec([0, 1, 0]) : null),
+      storedDocVector: async (p, text) => (p === "a.md" && text === "# A\n\nseed text" ? makeVec([0, 1, 0]) : null),
       search: async (vec) => {
         searchedWith = Array.from(vec);
         return [];
