@@ -40,6 +40,7 @@ function makeDeps(opts: {
   ) => Promise<TaskHit[]>;
   perms?: Record<string, { read: boolean; write: boolean }>;
   enabled?: boolean;
+  storedDocVector?: (path: string, text: string) => Promise<Float32Array | null>;
 }): RagDeps {
   const notesByPath = new Map(opts.notes.map((n) => [n.path, n]));
   const vault = {
@@ -83,6 +84,7 @@ function makeDeps(opts: {
     embedQuery: embed,
     isExcluded: () => false,
     embedDocuments: (items: Array<{ text: string }>) => embed(items.map((i) => i.text)),
+    storedDocVector: opts.storedDocVector ?? (async () => null),
     search,
     searchTasks,
     store: { search, searchTasks },
@@ -139,6 +141,26 @@ describe("queries: V54 perm + composition", () => {
     });
     const out = await related(deps, "a.md", 5);
     expect(out.map((h) => h.path)).toEqual(["b.md"]);
+  });
+
+  test("related reuses the stored seed vector and skips the embedder", async () => {
+    let embedCalls = 0;
+    let searchedWith: number[] = [];
+    const deps = makeDeps({
+      notes: [{ path: "a.md", body: "# A\n\nseed text" }],
+      embed: async (texts) => {
+        embedCalls++;
+        return texts.map(() => makeVec([1, 0, 0]));
+      },
+      storedDocVector: async (p, text) => (p === "a.md" && text === "# A\n\nseed text" ? makeVec([0, 1, 0]) : null),
+      search: async (vec) => {
+        searchedWith = Array.from(vec);
+        return [];
+      },
+    });
+    await related(deps, "a.md", 5);
+    expect(embedCalls).toBe(0);
+    expect(searchedWith).toEqual([0, 1, 0]);
   });
 
   test("contextForQuery packs blocks until budget exceeded and reports truncation", async () => {

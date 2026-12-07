@@ -8,6 +8,7 @@ import { Editor } from "./components/Editor";
 import { Preview, type PreviewHandle } from "./components/Preview";
 import { PropertiesPanel } from "./components/properties/PropertiesPanel";
 import { minimalChange } from "./properties/model";
+import { phoneViewFor } from "./lib/phone-view";
 import { Backlinks } from "./components/Backlinks";
 import { Related } from "./components/Related";
 import type { RelatedHit } from "./api/client";
@@ -161,11 +162,18 @@ export function App() {
     | { kind: "ready"; hits: RelatedHit[] };
   const [relatedState, setRelatedState] = useState<RelatedState>({ kind: "idle" });
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   // Desktop layout: both panes, editor only, or preview only. Persisted per device.
   const [storedView, setDesktopView] = useLocal<DesktopView>("brain.desktopView", "split");
   // Stored value is untrusted (null, garbage, "constructor"…): accept only known layouts.
   const desktopView: DesktopView = storedView === "edit" || storedView === "preview" ? storedView : "split";
+  const [mobileView, setMobileView] = useState<"edit" | "preview">(() => phoneViewFor(desktopView));
+  // Crossing into phone width must not keep a stale tab (it used to flip to edit).
+  useEffect(() => {
+    if (isMobile) setMobileView(phoneViewFor(desktopView));
+  }, [isMobile, desktopView]);
+  // openNote reads this ref so its identity does not change with the layout.
+  const desktopViewRef = useRef(desktopView);
+  desktopViewRef.current = desktopView;
   const cycleDesktopView = useCallback(() => {
     setDesktopView(NEXT_DESKTOP_VIEW[desktopView]);
   }, [desktopView, setDesktopView]);
@@ -653,7 +661,7 @@ export function App() {
         setContent(data.content);
         setTagFilter(null);
         // On a phone a note opens for reading; new and daily notes open for writing.
-        setMobileView(opts?.edit ? "edit" : "preview");
+        setMobileView(opts?.edit ? "edit" : phoneViewFor(desktopViewRef.current));
         if (!opts?.keepChanges) setShowChanges(false);
         const want = `#/note/${encodeURI(p)}${opts?.headingSlug ? `#${opts.headingSlug}` : ""}`;
         if (window.location.hash !== want) {

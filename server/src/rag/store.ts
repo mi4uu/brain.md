@@ -296,6 +296,17 @@ export class RagStore {
     if (changed) this.scheduleWrite();
   }
 
+  // Document vector of a note's first chunk, as stored at index time, but
+  // only if the stored text still equals `text` (an edit not yet reindexed
+  // would otherwise rank neighbours for old content).
+  storedDocVector(path: string, text: string): Float32Array | null {
+    this.requireOpen();
+    for (const r of this.notes.values()) {
+      if (r.path === path && r.chunkIndex === 0 && r.text === text) return Float32Array.from(r.embedding);
+    }
+    return null;
+  }
+
   async search(vector: Float32Array, k: number): Promise<SearchHit[]> {
     this.requireOpen();
     this.checkQueryable();

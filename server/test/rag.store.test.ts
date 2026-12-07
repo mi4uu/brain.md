@@ -168,3 +168,20 @@ describe("RagStore — V47", () => {
     expect(remaining[0]!.path).toBe("b.md");
   });
 });
+
+describe("RagStore — storedDocVector", () => {
+  test("returns chunk-0 vector only when its text still matches", async () => {
+    const d = await mkdtemp(join(tmpdir(), "brain-lance-sdv-"));
+    const s = new RagStore(d, DIM);
+    await s.open();
+    try {
+      await s.upsert([makeRow("a.md", 0, [1, 0, 0, 0]), makeRow("a.md", 1, [0, 1, 0, 0])]);
+      expect(Array.from(s.storedDocVector("a.md", "chunk 0 of a.md")!)).toEqual([1, 0, 0, 0]);
+      expect(s.storedDocVector("a.md", "edited text")).toBeNull();
+      expect(s.storedDocVector("missing.md", "chunk 0 of a.md")).toBeNull();
+    } finally {
+      await s.close();
+      await rm(d, { recursive: true, force: true });
+    }
+  });
+});

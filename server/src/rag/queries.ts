@@ -181,8 +181,12 @@ export async function related(
   const fetchK = prefixes.length > 0 ? k + 50 : k + 5;
   let hits: SearchHit[];
   try {
-    const [vec] = await deps.pipeline.embedDocuments([{ path, text: chunks[0]!.text }]);
-    hits = await deps.pipeline.search(vec!, fetchK);
+    // Reuse the vector stored at index time; only embed when it's missing.
+    // The stored vector can lag an unsaved edit by the index debounce.
+    const vec =
+      (await deps.pipeline.storedDocVector(path, chunks[0]!.text)) ??
+      (await deps.pipeline.embedDocuments([{ path, text: chunks[0]!.text }]))[0]!;
+    hits = await deps.pipeline.search(vec, fetchK);
   } catch (e) {
     // Related is a side panel: empty beats an error while the embedder is away.
     if (semanticUnavailable(e)) return [];
