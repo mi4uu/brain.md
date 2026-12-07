@@ -385,6 +385,10 @@ export class RagPipeline {
     }
   }
 
+  storedDocVector(path: string): Promise<Float32Array | null> {
+    return Promise.resolve(this.store.storedDocVector(path));
+  }
+
   // Note text compared with stored chunks (Related, outline, compare,
   // digest, orphans): same document template the chunks were stored with.
   async embedDocuments(items: Array<{ path: string; text: string }>): Promise<Float32Array[]> {

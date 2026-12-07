@@ -296,6 +296,16 @@ export class RagStore {
     if (changed) this.scheduleWrite();
   }
 
+  // Document vector of a note's first chunk, as stored at index time.
+  // Lets related() skip re-embedding the note on every open.
+  storedDocVector(path: string): Float32Array | null {
+    this.requireOpen();
+    for (const r of this.notes.values()) {
+      if (r.path === path && r.chunkIndex === 0) return Float32Array.from(r.embedding);
+    }
+    return null;
+  }
+
   async search(vector: Float32Array, k: number): Promise<SearchHit[]> {
     this.requireOpen();
     this.checkQueryable();
